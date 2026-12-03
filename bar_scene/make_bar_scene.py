@@ -196,10 +196,16 @@ if "--no-dolly" not in sys.argv:  # --no-dolly: cámara fija, la mueves tú con 
     cam.keyframe_insert("location", frame=FRAMES)
     cam.location = (-1.5, 1.1, 1.35)
 
-track = cam.constraints.new("TRACK_TO")
-track.target = target
-track.track_axis = "TRACK_NEGATIVE_Z"
-track.up_axis = "UP_Y"
+if "--no-dolly" in sys.argv:
+    # Sin constraint: la cámara gira libre con el stick derecho. Se alinea una vez hacia el objetivo.
+    from mathutils import Vector
+    direction = Vector(target.location) - Vector(cam.location)
+    cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+else:
+    track = cam.constraints.new("TRACK_TO")  # dolly: la cámara siempre mira a la copa
+    track.target = target
+    track.track_axis = "TRACK_NEGATIVE_Z"
+    track.up_axis = "UP_Y"
 
 # ---------- luces y mundo ----------
 

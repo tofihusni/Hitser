@@ -199,6 +199,10 @@ class PHONECAM_OT_start(bpy.types.Operator):
     bl_label = "Iniciar control"
 
     def execute(self, context):
+        cam = context.scene.camera
+        if cam is not None and len(cam.constraints) > 0:
+            self.report({"WARNING"},
+                        "La cámara tiene constraints (p. ej. Track To): el stick derecho no la girará")
         try:
             _start_all(context)
         except (RuntimeError, OSError) as e:
