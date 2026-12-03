@@ -5,6 +5,7 @@ Uso (Blender 4.x, o bpy):
 
 --still N renderiza solo el frame N como PNG (para revisar sin render completo).
 --save-blend guarda la escena como .blend sin renderizar (para mover la cámara a mano).
+--no-dolly quita el movimiento de cámara del script; el personaje sigue animado.
 Unidades en metros. 24 fps, 120 frames.
 """
 
@@ -189,9 +190,11 @@ bpy.context.scene.collection.objects.link(cam)
 bpy.context.scene.camera = cam
 
 cam.location = (-1.5, 1.1, 1.35)
-cam.keyframe_insert("location", frame=1)
-cam.location = (-0.95, 0.85, 1.4)
-cam.keyframe_insert("location", frame=FRAMES)
+if "--no-dolly" not in sys.argv:  # --no-dolly: cámara fija, la mueves tú con el celular
+    cam.keyframe_insert("location", frame=1)
+    cam.location = (-0.95, 0.85, 1.4)
+    cam.keyframe_insert("location", frame=FRAMES)
+    cam.location = (-1.5, 1.1, 1.35)
 
 track = cam.constraints.new("TRACK_TO")
 track.target = target
