@@ -134,7 +134,8 @@ def _tick():
     # Vista previa para el celular. Se pausa mientras grabas para no frenar los keyframes.
     global _last_preview
     now = time.monotonic()
-    if _rec is None and now - _last_preview >= PREVIEW_INTERVAL:
+    if (scene.phone_cam_preview and _rec is None
+            and now - _last_preview >= PREVIEW_INTERVAL):
         _last_preview = now
         try:
             _render_preview(scene)
@@ -320,6 +321,7 @@ class PHONECAM_PT_panel(bpy.types.Panel):
             layout.label(text=f"Grabando… frame {_rec['last_frame']}", icon="REC")
 
         layout.separator()
+        layout.prop(scene, "phone_cam_preview")
         layout.prop(scene, "phone_cam_output")
         layout.operator("phonecam.render_mp4", icon="RENDER_ANIMATION")
 
@@ -342,6 +344,9 @@ def register():
         name="Puerto", default=8765, min=1024, max=65535)
     bpy.types.Scene.phone_cam_output = bpy.props.StringProperty(
         name="Salida MP4", default="//phone_camera.mp4", subtype="FILE_PATH")
+    bpy.types.Scene.phone_cam_preview = bpy.props.BoolProperty(
+        name="Vista en celular (puede parpadear)", default=False,
+        description="Renderiza la vista de la cámara para el celular. Cambia el motor de render un momento, lo que puede hacer parpadear el viewport.")
 
 
 def unregister():
@@ -350,5 +355,6 @@ def unregister():
         bpy.app.timers.unregister(_tick)
     del bpy.types.Scene.phone_cam_port
     del bpy.types.Scene.phone_cam_output
+    del bpy.types.Scene.phone_cam_preview
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
