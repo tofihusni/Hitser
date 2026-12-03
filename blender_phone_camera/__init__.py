@@ -91,6 +91,12 @@ def _record_frame(scene, cam):
     _rec["last_frame"] = max(_rec["last_frame"], frame)
 
 
+def _redraw_views():
+    for window in bpy.context.window_manager.windows:
+        for area in window.screen.areas:
+            area.tag_redraw()
+
+
 def _tick():
     global _pose
     if _server is None:
@@ -114,6 +120,8 @@ def _tick():
     cam.location = (_pose.x, _pose.y, _pose.z)
     cam.rotation_euler = _pose.euler()
     cam.data.lens = _pose.lens
+    if any(v != 0.0 for v in axes.values()) or _rec is not None:
+        _redraw_views()  # los cambios desde un timer no refrescan el viewport solos
 
     if _rec is not None:
         _record_frame(scene, cam)
