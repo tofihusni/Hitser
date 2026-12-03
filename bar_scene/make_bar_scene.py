@@ -1,9 +1,10 @@
 """Escena low poly de 5 s: un bartender sirviendo una copa, con cámara en dolly.
 
 Uso (Blender 4.x, o bpy):
-    python make_bar_scene.py <salida.mp4> [--still N]
+    python make_bar_scene.py -- <salida.mp4> [--still N] [--save-blend escena.blend]
 
 --still N renderiza solo el frame N como PNG (para revisar sin render completo).
+--save-blend guarda la escena como .blend sin renderizar (para mover la cámara a mano).
 Unidades en metros. 24 fps, 120 frames.
 """
 
@@ -241,7 +242,11 @@ for engine in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE", "BLENDER_WORKBENCH"):
         continue
 print("motor:", scene.render.engine)
 
-if STILL is not None:
+if "--save-blend" in sys.argv:
+    path = sys.argv[sys.argv.index("--save-blend") + 1]
+    bpy.ops.wm.save_as_mainfile(filepath=path)
+    print("blend:", path)
+elif STILL is not None:
     scene.frame_set(STILL)
     scene.render.filepath = OUT if OUT.endswith(".png") else OUT + ".png"
     scene.render.image_settings.file_format = "PNG"
