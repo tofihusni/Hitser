@@ -9,8 +9,10 @@ bl_info = {
 }
 
 import math
+import os
 import queue
 import socket
+import tempfile
 import time
 
 import bpy
@@ -19,9 +21,37 @@ from . import server as _server_mod
 from .motion import Pose, step
 
 TICK = 1.0 / 30.0
+PREVIEW_INTERVAL = 0.25  # s entre vistas previas (≈4 fps)
+PREVIEW_WIDTH = 480
 _server = None
 _pose = None
 _rec = None  # dict con t0, start_frame, last_frame, fps cuando se graba
+_last_preview = 0.0
+_preview_path = os.path.join(tempfile.gettempdir(), "phonecam_preview.jpg")
+
+
+def _render_preview(scene):
+    """Renderiza la vista de la cámara en baja resolución (Workbench, rápido) como JPEG."""
+    r = scene.render
+    img = r.image_settings
+    saved = (r.engine, r.resolution_x, r.resolution_y, r.resolution_percentage,
+             img.file_format, img.quality, r.filepath)
+    try:
+        width = PREVIEW_WIDTH
+        height = max(1, round(width * saved[2] / max(1, saved[1])))
+        r.engine = "BLENDER_WORKBENCH"
+        r.resolution_percentage = 100
+        r.resolution_x = width
+        r.resolution_y = height
+        img.file_format = "JPEG"
+        img.quality = 60
+        r.filepath = _preview_path
+        bpy.ops.render.render(write_still=True)
+        with open(_preview_path, "rb") as f:
+            _server.state.set_frame(f.read())
+    finally:
+        r.engine, r.resolution_x, r.resolution_y, r.resolution_percentage = saved[:4]
+        img.file_format, img.quality, r.filepath = saved[4], saved[5], saved[6]
 
 
 def _camera():
@@ -92,6 +122,16 @@ def _tick():
         "recording": _rec is not None,
         "frame": scene.frame_current if _rec is None else _rec["last_frame"],
     }
+
+    # Vista previa para el celular. Se pausa mientras grabas para no frenar los keyframes.
+    global _last_preview
+    now = time.monotonic()
+    if _rec is None and now - _last_preview >= PREVIEW_INTERVAL:
+        _last_preview = now
+        try:
+            _render_preview(scene)
+        except Exception as e:  # no tumbar el control si falla el render
+            print("phone_cam: vista previa falló:", e)
     return TICK
 
 

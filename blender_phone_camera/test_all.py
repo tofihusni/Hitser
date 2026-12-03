@@ -130,6 +130,18 @@ class ServerTests(unittest.TestCase):
         except urllib.error.HTTPError as e:
             self.assertEqual(e.code, 400)
 
+    def test_frame_503_until_a_frame_exists(self):
+        code, _ = self._req("GET", f"/frame?t={self.token}")
+        self.assertEqual(code, 503)
+
+    def test_frame_requires_token_in_query(self):
+        self.srv.state.set_frame(b"\xff\xd8jpeg")
+        code, _ = self._req("GET", "/frame?t=wrong")
+        self.assertEqual(code, 403)
+        code, body = self._req("GET", f"/frame?t={self.token}&n=123")
+        self.assertEqual(code, 200)
+        self.assertEqual(body, b"\xff\xd8jpeg")
+
     def test_status_requires_token(self):
         self.srv.state.status = {"recording": True, "frame": 12}
         code, _ = self._req("GET", "/status")

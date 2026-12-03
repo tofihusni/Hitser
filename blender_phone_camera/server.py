@@ -8,6 +8,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 try:  # dentro del paquete de Blender
     from .motion import AXES, sanitize
@@ -28,6 +29,15 @@ class ControlState:
         self._last_input = 0.0
         self.commands = queue.Queue()
         self.status = {"recording": False, "frame": 0}
+        self._frame = None  # último JPEG de la vista de la cámara
+
+    def set_frame(self, data):
+        with self._lock:
+            self._frame = data
+
+    def get_frame(self):
+        with self._lock:
+            return self._frame
 
     def set_axes(self, data, now):
         with self._lock:
@@ -54,8 +64,9 @@ def make_handler(state):
             if body:
                 self.wfile.write(body)
 
-        def _authorized(self):
-            sent = self.headers.get("X-Token", "")
+        def _authorized(self, sent=None):
+            if sent is None:
+                sent = self.headers.get("X-Token", "")
             return hmac.compare_digest(sent, state.token)
 
         def _read_json(self):
@@ -69,9 +80,19 @@ def make_handler(state):
             return data if isinstance(data, dict) else None
 
         def do_GET(self):
-            path = self.path.split("?", 1)[0]
+            parsed = urlparse(self.path)
+            path = parsed.path
             if path == "/":
                 self._send(200, WEB_FILE.read_bytes(), "text/html; charset=utf-8")
+            elif path == "/frame":
+                # <img> no manda headers, así que el token va en ?t=
+                token = parse_qs(parsed.query).get("t", [""])[0]
+                if not self._authorized(token):
+                    return self._send(403)
+                frame = state.get_frame()
+                if frame is None:
+                    return self._send(503)
+                self._send(200, frame, "image/jpeg")
             elif path == "/status":
                 if not self._authorized():
                     return self._send(403)
