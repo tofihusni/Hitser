@@ -28,6 +28,7 @@ _pose = None
 _rec = None  # dict con t0, start_frame, last_frame, fps cuando se graba
 _last_preview = 0.0
 _was_playing = False
+_playing = False
 _preview_path = os.path.join(tempfile.gettempdir(), "phonecam_preview.jpg")
 
 
@@ -96,6 +97,22 @@ def _record_frame(scene, cam):
     _rec["last_frame"] = max(_rec["last_frame"], frame)
 
 
+def _on_frame_change(scene, *_):
+    """Durante play con control activo: un keyframe por cuadro, sin huecos ni saltos.
+    Corre después de que Blender evalúa el cuadro, así que lo que escribimos es lo que se ve."""
+    if not _playing or _server is None or _pose is None or _rec is not None:
+        return
+    cam = scene.camera
+    if cam is None:
+        return
+    dt = scene.render.fps_base / scene.render.fps  # segundos por cuadro
+    step(_pose, _server.state.get_axes(time.monotonic()), dt)
+    cam.location = (_pose.x, _pose.y, _pose.z)
+    cam.rotation_euler = _pose.euler()
+    cam.data.lens = _pose.lens
+    _key_camera(cam, scene.frame_current)
+
+
 def _redraw_views():
     for window in bpy.context.window_manager.windows:
         for area in window.screen.areas:
@@ -118,22 +135,23 @@ def _tick():
     if cam is None:
         return TICK
     screen = bpy.context.screen
-    global _was_playing
+    global _was_playing, _playing
     playing = bool(screen is not None and screen.is_animation_playing)
+    _playing = playing
     if _pose is None or (playing and not _was_playing):
         _pose = _pose_from_camera(cam)  # al dar play, partir de donde está la cámara ahora
     _was_playing = playing
+    if playing:
+        # Durante play la pose la aplica _on_frame_change, cuadro por cuadro.
+        _redraw_views()
+        return TICK
 
     axes = _server.state.get_axes(time.monotonic())
     step(_pose, axes, TICK)
     cam.location = (_pose.x, _pose.y, _pose.z)
     cam.rotation_euler = _pose.euler()
     cam.data.lens = _pose.lens
-    if playing and _rec is None:
-        # Play con control activo = grabación en vivo: cada cuadro reproducido
-        # guarda la pose actual como keyframe, así ves tu movimiento junto a la animación.
-        _key_camera(cam, scene.frame_current)
-    if any(v != 0.0 for v in axes.values()) or _rec is not None or playing:
+    if any(v != 0.0 for v in axes.values()) or _rec is not None:
         _redraw_views()  # los cambios desde un timer no refrescan el viewport solos
 
     if _rec is not None:
@@ -189,10 +207,15 @@ def _start_all(context):
     _server.start()
     if not bpy.app.timers.is_registered(_tick):
         bpy.app.timers.register(_tick, first_interval=TICK, persistent=True)
+    if _on_frame_change not in bpy.app.handlers.frame_change_post:
+        bpy.app.handlers.frame_change_post.append(_on_frame_change)
 
 
 def _stop_all():
-    global _server, _pose, _rec
+    global _server, _pose, _rec, _playing
+    _playing = False
+    if _on_frame_change in bpy.app.handlers.frame_change_post:
+        bpy.app.handlers.frame_change_post.remove(_on_frame_change)
     if _server is not None:
         _server.stop()
     _server = None
