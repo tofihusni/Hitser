@@ -167,6 +167,20 @@ class PHONECAM_OT_start(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class PHONECAM_OT_copy_link(bpy.types.Operator):
+    bl_idname = "phonecam.copy_link"
+    bl_label = "Copiar link"
+
+    def execute(self, context):
+        link = _link(context)
+        if not link:
+            self.report({"ERROR"}, "Primero inicia el control")
+            return {"CANCELLED"}
+        context.window_manager.clipboard = link
+        self.report({"INFO"}, "Link copiado al portapapeles")
+        return {"FINISHED"}
+
+
 class PHONECAM_OT_stop(bpy.types.Operator):
     bl_idname = "phonecam.stop"
     bl_label = "Detener control"
@@ -238,6 +252,7 @@ class PHONECAM_PT_panel(bpy.types.Panel):
             layout.label(text="Abre en el celular:")
             box = layout.box()
             box.label(text=_link(context))
+            layout.operator("phonecam.copy_link", icon="COPYDOWN")
 
         layout.separator()
         row = layout.row(align=True)
@@ -254,6 +269,7 @@ class PHONECAM_PT_panel(bpy.types.Panel):
 CLASSES = (
     PHONECAM_OT_start,
     PHONECAM_OT_stop,
+    PHONECAM_OT_copy_link,
     PHONECAM_OT_rec_start,
     PHONECAM_OT_rec_stop,
     PHONECAM_OT_render_mp4,
