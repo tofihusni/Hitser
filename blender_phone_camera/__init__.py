@@ -112,6 +112,11 @@ def _tick():
     cam = scene.camera
     if cam is None:
         return TICK
+    screen = bpy.context.screen
+    if screen is not None and screen.is_animation_playing:
+        # Reproduciendo la animación: la cámara la pone Blender por keyframes.
+        # Si la moviéramos aquí, la posición alternaría cuadro a cuadro.
+        return TICK
     if _pose is None:
         _pose = _pose_from_camera(cam)
 
