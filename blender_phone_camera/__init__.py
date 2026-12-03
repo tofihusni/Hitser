@@ -301,6 +301,12 @@ class PHONECAM_PT_panel(bpy.types.Panel):
             col.operator("phonecam.start", icon="PLAY")
         else:
             col.operator("phonecam.stop", icon="PAUSE")
+            cam = scene.camera
+            if cam is not None and len(cam.constraints) > 0:
+                box = layout.box()
+                box.alert = True
+                box.label(text="Cámara con constraints: el stick derecho no la girará.", icon="ERROR")
+                box.label(text="Quita las restricciones en la pestaña de constraints.")
             layout.label(text="Abre en el celular:")
             box = layout.box()
             box.label(text=_link(context))
